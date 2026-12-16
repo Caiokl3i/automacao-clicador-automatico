@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clicador Automático</title>
+<meta name="claude:search" content="Aplicativo de automação de cliques para Windows. Captura coordenadas da tela, guarda uma lista de pontos e clica neles em sequência depois de uma contagem regressiva. Pode apagar caracteres e escrever textos que alternam a cada rodada. Parece um painel de macro simples com lista de pontos, contador grande e botões de iniciar e parar. Também chamado de auto clicker ou gravador de cliques.">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access", "shortcuts"]}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: utilitário, direto, calmo.
+   IDEA: um controle remoto de macro — lista de alvos e um botão grande de disparo.
+   PICTURE: o contador regressivo gigante e a lista de pontos numerados.
+   COLOUR and TYPE: branco/grafite, acento vermelho de "gravar"; Figtree 800 + Figtree.
+   LAYOUT: coluna única; contador + controles no topo, pontos abaixo. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111316);--ink:light-dark(#16181c,#eef0f3);--mute:light-dark(#5d636d,#9aa1ab);--line:light-dark(#e3e5e9,#2a2e35);--panel:light-dark(#f4f5f7,#1a1d22);--acc:#e6261f;--ok:#0a7d4f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:20px max(4vw,16px) 40px}
+h1{font-weight:800;font-size:32px;line-height:1.05;margin:0 0 4px}
+.sub{color:var(--mute);margin:0 0 18px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:18px;background:var(--panel);border-radius:16px;padding:20px}
+.count{font-weight:800;font-size:clamp(64px,14vw,112px);line-height:1;font-variant-numeric:tabular-nums}
+.count.live{color:var(--acc)}
+#status{color:var(--mute);margin-top:6px}
+.cfg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-content:start}
+label{font-size:13px;color:var(--mute);display:grid;gap:4px}
+input{font:inherit;font-size:16px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%;min-height:44px}
+input:focus-visible,button:focus-visible{outline:3px solid #3b82f6;outline-offset:2px}
+.chk{display:flex;gap:8px;align-items:center;grid-column:1/-1;font-size:14px;color:var(--ink)}
+.chk input{width:20px;min-height:20px}
+.go{grid-column:1/-1;display:flex;gap:10px}
+button{font:inherit;font-weight:600;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+.start{background:var(--acc);border-color:var(--acc);color:#fff;flex:1;font-size:18px}
+.stop{flex:1}
+h2{font-size:20px;margin:28px 0 10px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+.cap{border-color:var(--ink)}
+.pt{border-top:1px solid var(--line);padding:10px 4px;display:grid;gap:8px}
+.pt.hit{background:color-mix(in srgb,var(--acc) 14%,transparent);border-radius:8px}
+.row{display:flex;gap:8px;align-items:end;flex-wrap:wrap}
+.n{font-weight:800;font-size:20px;width:30px;align-self:center}
+.row label.xy{width:84px}.row label.xy input{text-align:right}
+.row label.ac{width:190px}.row label.nm{flex:1;min-width:120px}
+.row label.tx{flex:1;min-width:160px}
+.act{display:flex;gap:6px}.act button{min-width:44px;padding:0 10px}
+textarea{font:inherit;font-size:16px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%;resize:vertical}
+select{font:inherit;font-size:16px;padding:9px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%;min-height:44px}
+.wr{padding-left:38px}
+.empty{color:var(--mute);padding:18px;text-align:center;border:1px dashed var(--line);border-radius:12px}
+.note{font-size:13px;color:var(--mute);margin-top:18px}
+kbd{font:600 13px Figtree,sans-serif;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px}
+.presets{margin:0 0 14px;display:grid;gap:10px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:8px;border:2px solid var(--line);background:var(--bg)}
+.chip i{width:14px;height:14px;border-radius:50%;background:var(--c);flex:none}
+.chip.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 16%,var(--bg))}
+.pedit{display:flex;gap:8px;align-items:end;flex-wrap:wrap}
+.pedit label{flex:1;min-width:160px}
+.sw{display:flex;gap:6px;flex-wrap:wrap;align-items:center;min-height:44px}
+.sw button{width:30px;min-height:30px;height:30px;padding:0;border-radius:50%;background:var(--c);border:3px solid transparent}
+.sw button.on{border-color:var(--ink)}
+.hero{border-top:6px solid var(--pc,var(--acc))}
+#gate{display:none;background:var(--panel);padding:20px;border-radius:16px}
+@media(max-width:600px){.hero{grid-template-columns:minmax(0,1fr)}.row label.ac{width:100%}.wr{padding-left:0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Clicador Automático</h1>
+  <p class="sub">Capture os pontos, ajuste o tempo e dispare.</p>
+
+  <div id="gate"></div>
+
+  <div id="app">
+    <section class="presets" aria-label="Presets">
+      <div class="chips" id="chips"></div>
+      <div class="pedit">
+        <label>Nome do preset<input id="pname" type="text"></label>
+        <div class="sw" id="colors" aria-label="Cor do preset"></div>
+        <button id="pnew">Novo</button>
+        <button id="pdup" title="Cria uma cópia deste preset, com todos os pontos">Duplicar</button>
+        <button id="pdel">Excluir</button>
+      </div>
+    </section>
+
+    <section class="hero">
+      <div>
+        <div class="count" id="count">10</div>
+        <div id="status">Pronto.</div>
+      </div>
+      <div class="cfg">
+        <label>Espera inicial (s)<input id="delay" type="number" min="0" step="1" value="10"></label>
+        <label>Entre cliques (ms)<input id="gap" type="number" min="50" step="50" value="1000"></label>
+        <label>Repetições (0 = sem fim)<input id="reps" type="number" min="0" step="1" value="1"></label>
+        <label class="chk"><input id="hide" type="checkbox" checked> Minimizar esta janela ao iniciar</label>
+        <div class="go">
+          <button class="start" id="start">Iniciar</button>
+          <button class="stop" id="stop" disabled>Parar</button>
+        </div>
+      </div>
+    </section>
+
+    <h2>Pontos de clique
+      <span class="tools">
+        <button class="cap" id="cap">Capturar em 3 s</button>
+        <button id="add">Adicionar manual</button>
+        <button id="keys">Ativar atalhos</button>
+      </span>
+    </h2>
+    <div id="list"></div>
+
+    <p class="note">Para capturar: clique em <b>Capturar em 3 s</b> e deixe o mouse parado no lugar desejado. Com os atalhos ativos, posicione o mouse e aperte <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd> para capturar. Para parar a automação a qualquer momento, mesmo com o app minimizado, segure <kbd>Esc</kbd> (ou use <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Q</kbd>). <br><br><b>Texto que alterna:</b> em “Clicar e escrever”, coloque um texto por linha. Na rodada 1 ele escreve a linha 1, na rodada 2 a linha 2, e depois volta ao começo (com 2 linhas: 1, 2, 1, 2…). Com uma linha só, escreve sempre a mesma coisa.<br><br><b>Presets:</b> cada preset tem seus próprios pontos e tempos. Clique no nome para trocar, use <b>Duplicar</b> para copiar o preset atual inteiro e escolha uma cor para diferenciar.<br><br>Os presets ficam salvos em <code>clicador-automatico.json</code> na sua pasta de usuário.</p>
+  </div>
+</div>
+
+<script type="module">
+{
+const $ = (id) => document.getElementById(id);
+const FILE = "~/clicador-automatico.json";
+let desktop = null, points = [], proc = null, timer = null, capturing = false;
+
+const PS_HEAD = `$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue'
+Add-Type -TypeDefinition @'
+using System;using System.Runtime.InteropServices;
+public class M{
+[DllImport("user32.dll")]public static extern bool SetProcessDPIAware();
+[DllImport("user32.dll")]public static extern bool SetCursorPos(int x,int y);
+[DllImport("user32.dll")]public static extern bool GetCursorPos(out P p);
+[DllImport("user32.dll")]public static extern void mouse_event(uint f,uint x,uint y,uint d,UIntPtr e);
+public struct P{public int X;public int Y;}
+public static string Pos(){P p;GetCursorPos(out p);return p.X+","+p.Y;}
+[DllImport("user32.dll")]public static extern short GetAsyncKeyState(int k);
+public static bool Esc(){return (GetAsyncKeyState(0x1B)&0x8000)!=0;}
+public static bool Wait(int ms){var t=DateTime.Now.AddMilliseconds(ms);while(DateTime.Now<t){if(Esc())return true;System.Threading.Thread.Sleep(30);}return Esc();}
+public static void Scroll(int n){int d=n<0?-120:120;for(int k=0;k<Math.Abs(n);k++){mouse_event(0x0800,0,0,unchecked((uint)d),UIntPtr.Zero);System.Threading.Thread.Sleep(30);}}
+public static void Click(int x,int y){SetCursorPos(x,y);System.Threading.Thread.Sleep(40);mouse_event(2,0,0,0,UIntPtr.Zero);mouse_event(4,0,0,0,UIntPtr.Zero);}
+}
+'@
+[M]::SetProcessDPIAware()|Out-Null
+`;
+// Lê o texto do item sob o mouse (acessibilidade do Windows) e pega o nº da junta: "35/49-0" -> 49
+const PS_UIA = `Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,WindowsBase,System.Windows.Forms
+function ReadAt($x,$y){ try{ $e=[System.Windows.Automation.AutomationElement]::FromPoint((New-Object System.Windows.Point($x,$y))); $n=$e.Current.Name; if(-not $n){ try{$n=$e.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value}catch{} }; ("$n" -replace '\\s+',' ').Trim() }catch{ '' } }
+function Junta($t){ $m=[regex]::Match($t,'/\\s*(\\d+)'); if($m.Success){return [long]$m.Groups[1].Value}; $m=[regex]::Matches($t,'\\d+'); if($m.Count){return [long]$m[$m.Count-1].Value}; return $null }
+function TypeText($t){ [System.Windows.Forms.SendKeys]::SendWait([regex]::Replace($t,'[+^%~(){}\\[\\]]','{$0}')) }
+function Out($s){ [Console]::Out.WriteLine($s);[Console]::Out.Flush() }
+`;
+const q = (s) => "'" + String(s ?? "").replace(/'/g, "''").replace(/[\r\n]+/g, " ") + "'";
+const KINDS = { click: "Clicar", back: "Clicar e apagar", type: "Clicar e escrever", scroll: "Clicar e rolar", wheel: "Só rolar (sem clicar)" };
+const isScroll = (p) => p.kind === "scroll" || p.kind === "wheel";
+// textos do "Clicar e escrever", um por linha: linha 1 = rodada 1, linha 2 = rodada 2… e volta ao começo
+const textsOf = (p) => p.texts ?? [p.par, p.impar].filter((t) => (t || "").trim()).join("\n");
+const lines = (p) => textsOf(p).split(/\r?\n/).filter((t) => t.trim() !== "");
+
+function enc(s) {
+  let b = "";
+  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); b += String.fromCharCode(c & 255, c >> 8); }
+  return btoa(b);
+}
+const psArgs = (script) => ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", enc(script)];
+function ps(script) {
+  return new Promise((ok, fail) => {
+    const p = desktop.childProcess.spawn("powershell.exe", psArgs(script));
+    let out = "", err = "";
+    const t = setTimeout(() => { p.kill().catch(() => {}); fail(new Error("tempo esgotado")); }, 20000);
+    p.stdout.on("data", (c) => { out += c; });
+    p.stderr.on("data", (c) => { err += c; });
+    p.on("error", (e) => { clearTimeout(t); fail(e); });
+    p.on("exit", (code) => {
+      clearTimeout(t);
+      if (code === 0) ok(out.trim());
+      else fail(new Error(err.replace(/#< CLIXML[\s\S]*?<\/Objs>/g, "").trim().split("\n")[0] || "erro no PowerShell"));
+    });
+  });
+}
+const say = (t) => { $("status").textContent = t; };
+const int = (v, d) => { const n = parseInt(v, 10); return Number.isFinite(n) ? n : d; };
+
+/* ---------- armazenamento ---------- */
+/* Arquivo: { presets: [{ id, name, color, points, delay, gap, reps, hide }], current: id }
+   O formato antigo ({ points, delay, … }) vira o "Preset 1". */
+const COLORS = ["#e6261f", "#ff8a00", "#e0b100", "#12a150", "#0ea5e9", "#3b5bfd", "#8b5cf6", "#e83e8c"];
+const uid = () => Math.random().toString(36).slice(2, 9);
+const newPreset = (name, color, from = {}) => ({
+  id: uid(), name, color,
+  points: Array.isArray(from.points) ? from.points : [],
+  delay: from.delay ?? 10, gap: from.gap ?? 1000, reps: from.reps ?? 1, hide: from.hide ?? true,
+});
+let presets = [newPreset("Preset 1", COLORS[0])], cur = presets[0], canSave = false;
+
+async function load() {
+  try {
+    const d = JSON.parse(await desktop.fs.readFile(FILE, "utf8"));
+    presets = Array.isArray(d.presets) && d.presets.length ? d.presets : [newPreset("Preset 1", COLORS[0], d)];
+    canSave = true;
+    usePreset(presets.find((p) => p.id === d.current) || presets[0]);
+  } catch (e) {
+    if (String(e.message).startsWith("ENOENT")) { canSave = true; usePreset(presets[0]); }
+    else say("Não consegui ler o arquivo salvo (nada será sobrescrito): " + e.message);
+  }
+}
+function syncFields() {
+  cur.delay = int($("delay").value, 10); cur.gap = int($("gap").value, 1000);
+  cur.reps = int($("reps").value, 1); cur.hide = $("hide").checked;
+}
+let saveT = null;
+function save() {
+  syncFields();
+  if (!canSave) return;
+  clearTimeout(saveT);
+  saveT = setTimeout(() => {
+    const d = { presets, current: cur.id };
+    desktop.fs.writeFile(FILE, JSON.stringify(d, null, 2), "utf8").catch((e) => say("Não salvou: " + e.message));
+  }, 300);
+}
+
+/* ---------- presets ---------- */
+function usePreset(p) {
+  cur = p; points = p.points;
+  $("delay").value = p.delay; $("gap").value = p.gap; $("reps").value = p.reps; $("hide").checked = p.hide;
+  $("count").textContent = int(p.delay, 10);
+  renderPresets(); render();
+}
+function renderPresets() {
+  document.documentElement.style.setProperty("--pc", cur.color);
+  const C = $("chips"); C.innerHTML = "";
+  for (const p of presets) {
+    const b = document.createElement("button");
+    b.className = "chip" + (p === cur ? " on" : ""); b.style.setProperty("--c", p.color);
+    b.append(document.createElement("i"), document.createTextNode(p.name || "Sem nome"));
+    b.onclick = () => { if (proc) return say("Pare a automação antes de trocar de preset."); syncFields(); usePreset(p); save(); };
+    C.appendChild(b);
+  }
+  if (document.activeElement !== $("pname")) $("pname").value = cur.name;
+  $("colors").innerHTML = COLORS.map((c) => `<button data-c="${c}" class="${c === cur.color ? "on" : ""}" style="--c:${c}" title="Usar esta cor" aria-label="Cor ${c}"></button>`).join("");
+  $("pdel").disabled = presets.length < 2;
+}
+$("colors").addEventListener("click", (e) => { const c = e.target.dataset.c; if (c) { cur.color = c; renderPresets(); save(); } });
+$("pname").addEventListener("input", () => { cur.name = $("pname").value; renderPresets(); save(); });
+$("pnew").onclick = () => {
+  if (proc) return; syncFields();
+  const p = newPreset(`Preset ${presets.length + 1}`, COLORS[presets.length % COLORS.length]);
+  presets.push(p); usePreset(p); save(); say(`Criado “${p.name}”.`);
+};
+$("pdup").onclick = () => {
+  if (proc) return; syncFields();
+  const p = JSON.parse(JSON.stringify(cur));
+  p.id = uid(); p.name = `${cur.name} (cópia)`; p.color = COLORS[(COLORS.indexOf(cur.color) + 1) % COLORS.length];
+  presets.splice(presets.indexOf(cur) + 1, 0, p); usePreset(p); save(); say(`Copiado para “${p.name}”.`);
+};
+let delT = null;
+$("pdel").onclick = () => {
+  if (proc || presets.length < 2) return;
+  const b = $("pdel");
+  if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "Clique de novo para excluir"; delT = setTimeout(() => { delete b.dataset.sure; b.textContent = "Excluir"; }, 3000); return; }
+  clearTimeout(delT); delete b.dataset.sure; b.textContent = "Excluir";
+  const name = cur.name, i = presets.indexOf(cur);
+  presets.splice(i, 1); usePreset(presets[Math.max(0, i - 1)]); save(); say(`Preset “${name}” excluído.`);
+};
+
+/* ---------- lista ---------- */
+function render(hit = -1) {
+  const L = $("list");
+  if (!points.length) { L.innerHTML = '<div class="empty">Nenhum ponto ainda. Use “Capturar em 3 s”.</div>'; return; }
+  L.innerHTML = points.map((p, i) => `<div class="pt${i === hit ? " hit" : ""}" data-i="${i}">
+    <div class="row">
+      <span class="n">${i + 1}</span>
+      <label class="xy">X<input data-k="x" type="number" value="${int(p.x, 0)}"></label>
+      <label class="xy">Y<input data-k="y" type="number" value="${int(p.y, 0)}"></label>
+      <label class="ac">Ação<select data-k="kind">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}"${(p.kind || "click") === k ? " selected" : ""}>${v}</option>`).join("")}</select></label>
+      <label class="nm">Nome<input data-k="name" type="text"></label>
+      <span class="act"><button data-a="recap" title="Em 3 s troca a coordenada deste ponto pela posição atual do mouse">Recapturar</button><button data-a="test" title="Leva o mouse até o ponto (não clica)">Ver</button><button data-a="up" title="Subir">↑</button><button data-a="del" title="Remover">✕</button></span>
+    </div>
+    ${p.kind === "back" ? `<div class="row wr">
+      <label class="xy" style="width:200px">Quantos caracteres apagar<input data-k="bs" type="number" min="1" value="${Math.max(1, int(p.bs, 1))}"></label>
+    </div>` : ""}
+    ${isScroll(p) ? `<div class="row wr">
+      <label class="ac">Direção<select data-k="dir"><option value="down"${p.dir !== "up" ? " selected" : ""}>Para baixo</option><option value="up"${p.dir === "up" ? " selected" : ""}>Para cima</option></select></label>
+      <label class="xy" style="width:220px">Quanto rolar (giros da rodinha)<input data-k="amt" type="number" min="1" value="${Math.max(1, int(p.amt, 3))}"></label>
+    </div>` : ""}
+    ${p.kind === "type" ? `<div class="row wr">
+      <label class="tx">Texto por rodada — um por linha (linha 1 = rodada 1, linha 2 = rodada 2… depois volta ao começo)<textarea data-k="texts" rows="3"></textarea></label>
+    </div>` : ""}
+  </div>`).join("");
+  L.querySelectorAll(".pt").forEach((el, i) => {
+    const nm = el.querySelector('input[data-k="name"]'); nm.value = points[i].name || "";
+    const tx = el.querySelector('textarea[data-k="texts"]'); if (tx) tx.value = textsOf(points[i]);
+  });
+}
+$("list").addEventListener("input", (e) => {
+  const el = e.target.closest(".pt"), k = e.target.dataset.k; if (!el || !k) return;
+  const p = points[+el.dataset.i];
+  p[k] = k === "x" || k === "y" || k === "bs" || k === "amt" ? int(e.target.value, 0) : e.target.value;
+  save();
+  if (k === "kind") render();
+});
+$("list").addEventListener("click", async (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  const i = +b.closest(".pt").dataset.i, a = b.dataset.a;
+  if (a === "recap") { if (!proc) countdown(b, i); return; }
+  if (a === "del") { points.splice(i, 1); render(); save(); }
+  if (a === "up" && i > 0) { [points[i - 1], points[i]] = [points[i], points[i - 1]]; render(); save(); }
+  if (a === "test") {
+    const x = int(points[i].x, 0), y = int(points[i].y, 0);
+    try { await ps(PS_HEAD + `[M]::SetCursorPos(${x},${y})|Out-Null`); say(`Mouse movido para o ponto ${i + 1}.`); }
+    catch (err) { say("Erro: " + err.message); }
+  }
+});
+$("add").onclick = () => { points.push({ x: 0, y: 0, name: "" }); render(); save(); };
+
+/* ---------- captura ---------- */
+// target = índice de um ponto existente para trocar a coordenada; sem target cria um ponto novo
+async function captureNow(target) {
+  if (capturing) return; capturing = true;
+  try {
+    const m = (await ps(PS_HEAD + "[M]::Pos()")).match(/(-?\d+),(-?\d+)/);
+    if (!m) throw new Error("posição não lida");
+    const x = +m[1], y = +m[2];
+    if (target != null && points[target]) {
+      Object.assign(points[target], { x, y }); render(target); save();
+      say(`Ponto ${target + 1} atualizado: X ${x}, Y ${y}`);
+    } else {
+      points.push({ x, y, name: "" }); render(points.length - 1); save();
+      say(`Capturado ponto ${points.length}: X ${x}, Y ${y}`);
+    }
+  } catch (err) { say("Erro ao capturar: " + err.message); }
+  capturing = false;
+}
+function countdown(btn, target) {
+  if (capturing || btn.disabled) return;
+  const label = btn.textContent;
+  let s = 3; btn.disabled = true; btn.textContent = `${s}…`; say(`Posicione o mouse… ${s}`);
+  const t = setInterval(() => {
+    s--; if (s > 0) { btn.textContent = `${s}…`; say(`Posicione o mouse… ${s}`); return; }
+    clearInterval(t); btn.disabled = false; btn.textContent = label; captureNow(target);
+  }, 1000);
+}
+$("cap").onclick = () => countdown($("cap"));
+
+/* ---------- atalhos ---------- */
+async function registerKeys() {
+  try {
+    const ok1 = await desktop.globalShortcut.register("Ctrl+Shift+X", () => { if (!proc) captureNow(); });
+    const ok2 = await desktop.globalShortcut.register("Ctrl+Shift+Q", () => stop("Parado pelo atalho."));
+    $("keys").textContent = ok1 && ok2 ? "Atalhos ativos" : "Atalho em uso por outro app";
+    $("keys").disabled = ok1 && ok2;
+  } catch (err) { say("Atalhos indisponíveis: " + err.message); }
+}
+$("keys").onclick = registerKeys;
+
+/* ---------- execução ---------- */
+function setRunning(on) {
+  $("start").disabled = on; $("stop").disabled = !on; $("cap").disabled = on;
+  $("count").classList.toggle("live", on);
+}
+function stop(msg) {
+  clearInterval(timer); timer = null;
+  if (proc) { const p = proc; proc = null; p.kill().catch(() => {}); }
+  setRunning(false); render(); $("count").textContent = int($("delay").value, 10);
+  if (msg) say(msg);
+  desktop.window.show().catch(() => {});
+}
+$("stop").onclick = () => stop("Parado.");
+$("start").onclick = () => {
+  const pts = points;
+  if (!pts.length) { say("Adicione pelo menos um ponto."); return; }
+  const delay = Math.max(0, int($("delay").value, 10)), gap = Math.max(50, int($("gap").value, 1000)), reps = Math.max(0, int($("reps").value, 1));
+  save();
+  const steps = pts.map((p, i) => {
+    const x = int(p.x, 0), y = int(p.y, 0);
+    let s = "";
+    s += p.kind === "wheel"
+      ? `[M]::SetCursorPos(${x},${y})|Out-Null;Out "CLICK $r ${i}"
+  `
+      : `[M]::Click(${x},${y});Out "CLICK $r ${i}"
+  `;
+    if (p.kind === "back") {
+      const n = Math.max(1, int(p.bs, 1));
+      s += `Start-Sleep -Milliseconds 250;[System.Windows.Forms.SendKeys]::SendWait('{BS ${n}}');Out "BACK ${i} ${n}"
+  `;
+    }
+    if (isScroll(p)) {
+      const n = Math.max(1, int(p.amt, 3)), up = p.dir === "up";
+      s += `Start-Sleep -Milliseconds 150;[M]::Scroll(${up ? n : -n});Out "SCROLL ${i} ${up ? "cima" : "baixo"} ${n}"
+  `;
+    }
+    const ws = lines(p);
+    if (p.kind === "type" && ws.length) {
+      s += `$ws=@(${ws.map(q).join(",")});$w=$ws[($r-1) % $ws.Count]
+  Start-Sleep -Milliseconds 250;TypeText $w;Out "TYPE ${i} $w"
+  `;
+    }
+    return s + `if([M]::Wait(${gap})){Out 'ABORT';exit}`;
+  }).join("\n  ");
+  const script = PS_HEAD + PS_UIA + `Out 'READY'
+if([M]::Wait(${delay * 1000})){Out 'ABORT';exit}
+$r=0
+while(${reps} -eq 0 -or $r -lt ${reps}){
+  $r++;$par=$null
+  ${steps}
+}
+Out 'DONE'
+`;
+  setRunning(true); say("Preparando…"); $("count").textContent = delay;
+  const p = desktop.childProcess.spawn("powershell.exe", psArgs(script));
+  proc = p;
+  let buf = "";
+  p.stdout.on("data", (chunk) => {
+    if (proc !== p) return;
+    buf += chunk; const lines = buf.split(/\r?\n/); buf = lines.pop();
+    for (const ln of lines) {
+      if (ln === "READY") {
+        let s = delay; say("Clicando em…");
+        if ($("hide").checked) desktop.window.hide().catch(() => {});
+        timer = setInterval(() => { s--; $("count").textContent = Math.max(s, 0); if (s <= 0) { clearInterval(timer); timer = null; } }, 1000);
+      } else if (ln.startsWith("CLICK")) {
+        const [, r, i] = ln.split(" ");
+        $("count").textContent = `${+i + 1}`; render(+i);
+        say(`Clicou no ponto ${+i + 1} de ${pts.length} · rodada ${r}${reps ? " de " + reps : ""}`);
+      } else if (ln.startsWith("READ ")) {
+        const [, i, j, ...t] = ln.split(" ");
+        say(`Ponto ${+i + 1}: leu “${t.join(" ")}” → junta ${j} (${j % 2 ? "ímpar" : "par"})`);
+      } else if (ln.startsWith("TYPE ")) {
+        const [, i, ...w] = ln.split(" ");
+        say(`Ponto ${+i + 1}: escreveu “${w.join(" ")}”`);
+      } else if (ln.startsWith("SCROLL ")) {
+        const [, i, d, n] = ln.split(" ");
+        say(`Ponto ${+i + 1}: rolou ${n} para ${d}`);
+      } else if (ln.startsWith("BACK ")) {
+        const [, i, n] = ln.split(" ");
+        say(`Ponto ${+i + 1}: apagou ${n} caractere${n > 1 ? "s" : ""}`);
+      } else if (ln.startsWith("NONUM ")) {
+        const [, i, ...t] = ln.split(" ");
+        stop(`Parado: no ponto ${+i + 1} não achei o nº da junta (texto lido: “${t.join(" ") || "nada"}”). Use “Ver” nesse ponto para conferir.`);
+      } else if (ln.startsWith("NOPAR ")) {
+        stop(`Parado: o ponto ${+ln.split(" ")[1] + 1} precisa saber se a junta é par ou ímpar, mas nenhum passo antes dele é “Ler nº da junta e clicar”.`);
+      } else if (ln === "DONE") { stop("Concluído."); }
+      else if (ln === "ABORT") { stop("Parado pela tecla Esc."); }
+    }
+  });
+  p.stderr.on("data", (c) => { if (proc === p && c.trim() && !/CLIXML|<Objs|<\/Objs>/.test(c)) say("Erro: " + c.trim().split("\n")[0]); });
+  p.on("error", (err) => { if (proc === p) stop("Não consegui rodar: " + err.message); });
+  p.on("exit", () => { if (proc === p) stop("Encerrado."); });
+};
+["delay", "gap", "reps", "hide"].forEach((id) => $(id).addEventListener("change", save));
+$("delay").addEventListener("input", () => { if (!proc) $("count").textContent = int($("delay").value, 10); });
+
+/* ---------- ícone ---------- */
+function icon() {
+  const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d");
+  g.fillStyle = "#e6261f"; g.beginPath(); g.roundRect(0, 0, 256, 256, 56); g.fill();
+  g.strokeStyle = "rgba(255,255,255,.5)"; g.lineWidth = 10;
+  for (const r of [46, 78]) { g.beginPath(); g.arc(104, 104, r, 0, 7); g.stroke(); }
+  g.fillStyle = "#fff"; g.strokeStyle = "#16181c"; g.lineWidth = 8;
+  g.beginPath(); g.moveTo(104, 104); g.lineTo(104, 224); g.lineTo(134, 194); g.lineTo(158, 240); g.lineTo(184, 228); g.lineTo(160, 182); g.lineTo(204, 182); g.closePath(); g.fill(); g.stroke();
+  return c.toDataURL("image/png");
+}
+
+/* ---------- início ---------- */
+desktop = await claude.use("desktop");
+if (!desktop?.fs) {
+  $("app").style.display = "none";
+  const gate = $("gate"); gate.style.display = "block";
+  const offer = (state) => {
+    if (state === "opened" || state === "cancelled") return;
+    const open = state === "installed" && desktop.install.open;
+    if (open || state === "available") {
+      gate.innerHTML = "<p>Este app controla o mouse do Windows, então ele roda como aplicativo da área de trabalho.</p>";
+      const b = document.createElement("button"); b.className = "start"; b.textContent = open ? "Abrir o app" : "Instalar como app";
+      b.onclick = () => desktop.install[open ? "open" : "request"]().then(offer, (e) => say(e.message));
+      gate.appendChild(b);
+    } else {
+      gate.textContent = "Este app só funciona instalado: abra este artefato no app Claude para Windows e use “Instalar como app”.";
+    }
+  };
+  offer(await desktop?.install.state());
+} else {
+  desktop.app.dock.setIcon(icon()).catch(() => {});
+  const st = await desktop.permissions.state().catch(() => ({}));
+  if (st["full-access"] === "granted") await load();
+  else {
+    usePreset(cur);
+    say("Clique em “Permitir” para o app poder mover e clicar o mouse.");
+    const b = document.createElement("button"); b.textContent = "Permitir"; b.style.marginTop = "10px";
+    b.onclick = async () => {
+      const r = await desktop.permissions.request(["full-access", "shortcuts"]).catch((e) => { say(e.message); return {}; });
+      if (r["full-access"] === "granted") { b.remove(); say("Pronto."); await load(); if (r.shortcuts === "granted") registerKeys(); }
+      else say("Sem a permissão de acesso total o app não consegue clicar.");
+    };
+    $("status").after(b);
+  }
+  if (st.shortcuts === "granted") registerKeys();
+}
+}
+</script>
+</body>
+</html>
