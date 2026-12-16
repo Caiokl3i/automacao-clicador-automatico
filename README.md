@@ -62,6 +62,9 @@ existe dentro do app do Claude.
 index.html         a página inteira: HTML, CSS e JavaScript (com o script do PowerShell embutido)
 docs/imagens/      captura de tela
 CHANGELOG.md       o que mudou em cada versão
+CONTRIBUTING.md    como contribuir e testar
+CODE_OF_CONDUCT.md código de conduta
+.github/           modelos de issue e pull request
 LICENSE            licença MIT
 ```
 
@@ -71,4 +74,6 @@ Edite o `index.html` e publique uma nova versão do artefato. Não há build nem
 
 ## Licença
 
-[MIT](LICENSE) © 2026 Caio Victor Santos. Veja também o [CHANGELOG](CHANGELOG.md).
+[MIT](LICENSE) © 2026 Caio Victor Santos.
+
+Veja também: [CHANGELOG](CHANGELOG.md) · [Como contribuir](CONTRIBUTING.md) · [Código de conduta](CODE_OF_CONDUCT.md)
