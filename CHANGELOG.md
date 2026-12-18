@@ -3,6 +3,13 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), versões em
 [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [Não lançado]
+
+### Corrigido
+- A próxima repetição começava logo após o último passo, esperando só o intervalo entre
+  cliques. Novo campo "Entre repetições (s)" define a pausa entre uma rodada e outra, com
+  contagem regressiva na tela. Presets antigos usam o valor da espera inicial.
+
 ## [1.0.0] - 2026-12-10
 
 ### Adicionado

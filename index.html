@@ -25,7 +25,7 @@ h1{font-weight:800;font-size:32px;line-height:1.05;margin:0 0 4px}
 .count{font-weight:800;font-size:clamp(64px,14vw,112px);line-height:1;font-variant-numeric:tabular-nums}
 .count.live{color:var(--acc)}
 #status{color:var(--mute);margin-top:6px}
-.cfg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-content:start}
+.cfg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-content:start}
 label{font-size:13px;color:var(--mute);display:grid;gap:4px}
 input{font:inherit;font-size:16px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%;min-height:44px}
 input:focus-visible,button:focus-visible{outline:3px solid #3b82f6;outline-offset:2px}
@@ -96,6 +96,7 @@ kbd{font:600 13px Figtree,sans-serif;border:1px solid var(--line);border-bottom-
         <label>Espera inicial (s)<input id="delay" type="number" min="0" step="1" value="10"></label>
         <label>Entre cliques (ms)<input id="gap" type="number" min="50" step="50" value="1000"></label>
         <label>Repetições (0 = sem fim)<input id="reps" type="number" min="0" step="1" value="1"></label>
+        <label>Entre repetições (s)<input id="pause" type="number" min="0" step="1" value="10"></label>
         <label class="chk"><input id="hide" type="checkbox" checked> Minimizar esta janela ao iniciar</label>
         <div class="go">
           <button class="start" id="start">Iniciar</button>
@@ -181,14 +182,14 @@ const say = (t) => { $("status").textContent = t; };
 const int = (v, d) => { const n = parseInt(v, 10); return Number.isFinite(n) ? n : d; };
 
 /* ---------- armazenamento ---------- */
-/* Arquivo: { presets: [{ id, name, color, points, delay, gap, reps, hide }], current: id }
+/* Arquivo: { presets: [{ id, name, color, points, delay, gap, reps, pause, hide }], current: id }
    O formato antigo ({ points, delay, … }) vira o "Preset 1". */
 const COLORS = ["#e6261f", "#ff8a00", "#e0b100", "#12a150", "#0ea5e9", "#3b5bfd", "#8b5cf6", "#e83e8c"];
 const uid = () => Math.random().toString(36).slice(2, 9);
 const newPreset = (name, color, from = {}) => ({
   id: uid(), name, color,
   points: Array.isArray(from.points) ? from.points : [],
-  delay: from.delay ?? 10, gap: from.gap ?? 1000, reps: from.reps ?? 1, hide: from.hide ?? true,
+  delay: from.delay ?? 10, gap: from.gap ?? 1000, reps: from.reps ?? 1, pause: from.pause ?? from.delay ?? 10, hide: from.hide ?? true,
 });
 let presets = [newPreset("Preset 1", COLORS[0])], cur = presets[0], canSave = false;
 
@@ -205,7 +206,7 @@ async function load() {
 }
 function syncFields() {
   cur.delay = int($("delay").value, 10); cur.gap = int($("gap").value, 1000);
-  cur.reps = int($("reps").value, 1); cur.hide = $("hide").checked;
+  cur.reps = int($("reps").value, 1); cur.pause = int($("pause").value, 10); cur.hide = $("hide").checked;
 }
 let saveT = null;
 function save() {
@@ -221,7 +222,7 @@ function save() {
 /* ---------- presets ---------- */
 function usePreset(p) {
   cur = p; points = p.points;
-  $("delay").value = p.delay; $("gap").value = p.gap; $("reps").value = p.reps; $("hide").checked = p.hide;
+  $("delay").value = p.delay; $("gap").value = p.gap; $("reps").value = p.reps; $("pause").value = p.pause ?? p.delay ?? 10; $("hide").checked = p.hide;
   $("count").textContent = int(p.delay, 10);
   renderPresets(); render();
 }
@@ -365,10 +366,14 @@ function stop(msg) {
   desktop.window.show().catch(() => {});
 }
 $("stop").onclick = () => stop("Parado.");
+function countdown(secs) {
+  clearInterval(timer); let s = secs; $("count").textContent = s;
+  timer = setInterval(() => { s--; $("count").textContent = Math.max(s, 0); if (s <= 0) { clearInterval(timer); timer = null; } }, 1000);
+}
 $("start").onclick = () => {
   const pts = points;
   if (!pts.length) { say("Adicione pelo menos um ponto."); return; }
-  const delay = Math.max(0, int($("delay").value, 10)), gap = Math.max(50, int($("gap").value, 1000)), reps = Math.max(0, int($("reps").value, 1));
+  const delay = Math.max(0, int($("delay").value, 10)), gap = Math.max(50, int($("gap").value, 1000)), reps = Math.max(0, int($("reps").value, 1)), pause = Math.max(0, int($("pause").value, 10));
   save();
   const steps = pts.map((p, i) => {
     const x = int(p.x, 0), y = int(p.y, 0);
@@ -400,6 +405,7 @@ $("start").onclick = () => {
 if([M]::Wait(${delay * 1000})){Out 'ABORT';exit}
 $r=0
 while(${reps} -eq 0 -or $r -lt ${reps}){
+  if($r -gt 0){Out "PAUSE $($r+1)";if([M]::Wait(${pause * 1000})){Out 'ABORT';exit}}
   $r++;$par=$null
   ${steps}
 }
@@ -414,10 +420,14 @@ Out 'DONE'
     buf += chunk; const lines = buf.split(/\r?\n/); buf = lines.pop();
     for (const ln of lines) {
       if (ln === "READY") {
-        let s = delay; say("Clicando em…");
+        say("Clicando em…");
         if ($("hide").checked) desktop.window.hide().catch(() => {});
-        timer = setInterval(() => { s--; $("count").textContent = Math.max(s, 0); if (s <= 0) { clearInterval(timer); timer = null; } }, 1000);
+        countdown(delay);
+      } else if (ln.startsWith("PAUSE ")) {
+        say(`Rodada ${ln.split(" ")[1]}${reps ? " de " + reps : ""} começa em…`);
+        countdown(pause);
       } else if (ln.startsWith("CLICK")) {
+        clearInterval(timer); timer = null;
         const [, r, i] = ln.split(" ");
         $("count").textContent = `${+i + 1}`; render(+i);
         say(`Clicou no ponto ${+i + 1} de ${pts.length} · rodada ${r}${reps ? " de " + reps : ""}`);
@@ -446,7 +456,7 @@ Out 'DONE'
   p.on("error", (err) => { if (proc === p) stop("Não consegui rodar: " + err.message); });
   p.on("exit", () => { if (proc === p) stop("Encerrado."); });
 };
-["delay", "gap", "reps", "hide"].forEach((id) => $(id).addEventListener("change", save));
+["delay", "gap", "reps", "pause", "hide"].forEach((id) => $(id).addEventListener("change", save));
 $("delay").addEventListener("input", () => { if (!proc) $("count").textContent = int($("delay").value, 10); });
 
 /* ---------- ícone ---------- */
