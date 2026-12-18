@@ -366,7 +366,7 @@ function stop(msg) {
   desktop.window.show().catch(() => {});
 }
 $("stop").onclick = () => stop("Parado.");
-function countdown(secs) {
+function runCountdown(secs) {
   clearInterval(timer); let s = secs; $("count").textContent = s;
   timer = setInterval(() => { s--; $("count").textContent = Math.max(s, 0); if (s <= 0) { clearInterval(timer); timer = null; } }, 1000);
 }
@@ -422,10 +422,10 @@ Out 'DONE'
       if (ln === "READY") {
         say("Clicando em…");
         if ($("hide").checked) desktop.window.hide().catch(() => {});
-        countdown(delay);
+        runCountdown(delay);
       } else if (ln.startsWith("PAUSE ")) {
         say(`Rodada ${ln.split(" ")[1]}${reps ? " de " + reps : ""} começa em…`);
-        countdown(pause);
+        runCountdown(pause);
       } else if (ln.startsWith("CLICK")) {
         clearInterval(timer); timer = null;
         const [, r, i] = ln.split(" ");
